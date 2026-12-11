@@ -35,6 +35,10 @@ var trail: CPUParticles3D
 var animation_time := 0.0
 var spawn_position := Vector3(0, 0.15, 29)
 var spawn_heading := 0.0
+var last_safe_position := Vector3.ZERO
+var last_safe_heading := 0.0
+var has_safe_position := false
+var safe_check_timer := 0.0
 
 
 func _ready() -> void:
@@ -110,8 +114,105 @@ func reset_racer() -> void:
 	heading = spawn_heading
 	boost_remaining = 0.0
 	cooldown_remaining = 0.0
+	has_safe_position = false
+	safe_check_timer = 0.0
 	if visual != null:
 		visual.rotation.y = heading
+
+
+func launch_from_jump(direction: Vector3, minimum_speed: float, upward_impulse: float) -> void:
+	# Only launch while genuinely grounded and travelling toward the ramp lip.
+	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
+	if not paused and is_on_floor() and horizontal.dot(direction) >= minimum_speed:
+		velocity.y = maxf(velocity.y, upward_impulse)
+
+
+func _nearest_on_segment(point: Vector3, a: Vector3, b: Vector3) -> Dictionary:
+	var delta := Vector2(b.x - a.x, b.z - a.z)
+	var length := delta.length()
+	if length < 0.01:
+		return {}
+	var relative := Vector2(point.x - a.x, point.z - a.z)
+	var margin := minf(3.0 / length, 0.3)
+	var t := clampf(relative.dot(delta) / delta.length_squared(), margin, 1.0 - margin)
+	var center := a.lerp(b, t)
+	return {"position": center, "direction": (b - a).normalized()}
+
+
+func _update_safe_position() -> void:
+	# Only consider the physical deck currently under the racer, never a nearby
+	# road on a different level or across a gap.
+	var space := get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(
+		global_position + Vector3.UP * 1.2, global_position - Vector3.UP * 2.0
+	)
+	ray.exclude = [get_rid()]
+	ray.collision_mask = collision_mask
+	ray.hit_back_faces = false
+	var floor_hit: Dictionary = space.intersect_ray(ray)
+	if floor_hit.is_empty() or floor_hit.normal.y < 0.7:
+		return
+	var body: Node = floor_hit.collider
+	var candidate := {}
+	if body.has_meta("safe_segment_start") and body.has_meta("safe_segment_end"):
+		candidate = _nearest_on_segment(
+			floor_hit.position,
+			body.get_meta("safe_segment_start"),
+			body.get_meta("safe_segment_end")
+		)
+	else:
+		var builder: Node = body.get_parent()
+		if builder == null or not builder.has_method("get_track_data"):
+			return
+		var data = builder.call("get_track_data")
+		var excluded: PackedInt32Array = builder.get("excluded_segments")
+		var best := INF
+		for i in range(data.get_point_count()):
+			if excluded.has(i):
+				continue
+			var segment: Dictionary = data.get_segment(i)
+			var proposal := _nearest_on_segment(floor_hit.position, segment.start, segment.end)
+			if proposal.is_empty():
+				continue
+			var p: Vector3 = proposal.position
+			var distance := p.distance_squared_to(floor_hit.position)
+			if distance < best:
+				best = distance
+				candidate = proposal
+	if candidate.is_empty():
+		return
+	var center: Vector3 = candidate.position
+	var verify := PhysicsRayQueryParameters3D.create(
+		center + Vector3.UP * 3.0, center - Vector3.UP * 3.0
+	)
+	verify.exclude = [get_rid()]
+	verify.collision_mask = collision_mask
+	verify.hit_back_faces = false
+	var confirmed: Dictionary = space.intersect_ray(verify)
+	if confirmed.is_empty() or confirmed.collider != body or confirmed.normal.y < 0.7:
+		return
+	var candidate_position: Vector3 = confirmed.position + Vector3.UP * 0.2
+	var shape_node: CollisionShape3D = get_node("CollisionShape3D")
+	var clearance := PhysicsShapeQueryParameters3D.new()
+	clearance.shape = shape_node.shape
+	clearance.transform = Transform3D(Basis.IDENTITY, candidate_position + shape_node.position)
+	clearance.exclude = [get_rid()]
+	clearance.collision_mask = collision_mask
+	if not space.intersect_shape(clearance, 1).is_empty():
+		return
+	var tangent: Vector3 = candidate.direction
+	last_safe_position = candidate_position
+	last_safe_heading = atan2(-tangent.x, -tangent.z)
+	has_safe_position = true
+
+
+func _respawn_after_fall() -> void:
+	# Keep boost recharge and any future race progress; only motion is cleared.
+	global_position = last_safe_position if has_safe_position else spawn_position
+	heading = last_safe_heading if has_safe_position else spawn_heading
+	velocity = Vector3.ZERO
+	speed = 0.0
+	visual.rotation.y = heading
 
 
 func activate_boost() -> bool:
@@ -182,5 +283,9 @@ func _physics_process(delta: float) -> void:
 	cape_right.rotation.y = -sin(animation_time * 0.55) * 0.035 * motion
 	trail.emitting = speed > 4.0 or boosting
 	trail.scale_amount_max = lerpf(0.08, 0.20, ratio) if not boosting else 0.32
-	if position.y < -15.0:
-		reset_racer()
+	safe_check_timer -= delta
+	if is_on_floor() and safe_check_timer <= 0.0:
+		_update_safe_position()
+		safe_check_timer = 0.2
+	if global_position.y < -15.0:
+		_respawn_after_fall()

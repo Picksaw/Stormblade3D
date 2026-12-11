@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://racing/racing_test.gd" id="1"]
 [ext_resource type="Script" path="res://racing/storm_grid_track.gd" id="2"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://racing/racing_player.gd" id="4"]
 [ext_resource type="Script" path="res://racing/chase_camera.gd" id="5"]
 [ext_resource type="Script" path="res://racing/racing_hud.gd" id="6"]
+[ext_resource type="Script" path="res://racing/storm_grid_expansion.gd" id="7"]
 
 [sub_resource type="CapsuleShape3D" id="Capsule"]
 radius = 0.35
@@ -19,6 +20,9 @@ script = ExtResource("2")
 
 [node name="StormGridEnvironment" type="Node3D" parent="."]
 script = ExtResource("3")
+
+[node name="StormGridExpansion" type="Node3D" parent="."]
+script = ExtResource("7")
 
 [node name="Racer" type="CharacterBody3D" parent="."]
 collision_layer = 1

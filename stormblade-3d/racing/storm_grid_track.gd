@@ -6,6 +6,8 @@ const StormGridTemplate = preload("res://racing/track_data/storm_grid_template.g
 
 @export_range(6.0, 30.0, 0.5) var track_width := 14.0
 @export var show_landmarks := true
+# Optional modular connector: skip specific centerline segments when constructing surfaces.
+@export var excluded_segments := PackedInt32Array()
 
 var track_data
 var cumulative_distances := PackedFloat32Array()
@@ -78,6 +80,8 @@ func _build_surface() -> void:
 	line_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _material(Color(0.38, 0.69, 1.0, 0.32)))
 	var data = get_track_data()
 	for i in range(data.get_point_count()):
+		if excluded_segments.has(i):
+			continue
 		var next: int = (i + 1) % data.get_point_count()
 		var a: Vector3 = data.get_point(i)
 		var b: Vector3 = data.get_point(next)
