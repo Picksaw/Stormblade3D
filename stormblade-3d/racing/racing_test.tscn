@@ -1,0 +1,44 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://racing/racing_test.gd" id="1"]
+[ext_resource type="Script" path="res://racing/storm_grid_track.gd" id="2"]
+[ext_resource type="Script" path="res://racing/storm_grid_environment.gd" id="3"]
+[ext_resource type="Script" path="res://racing/racing_player.gd" id="4"]
+[ext_resource type="Script" path="res://racing/chase_camera.gd" id="5"]
+[ext_resource type="Script" path="res://racing/racing_hud.gd" id="6"]
+
+[sub_resource type="CapsuleShape3D" id="Capsule"]
+radius = 0.35
+height = 0.9
+
+[node name="RacingTest" type="Node3D"]
+script = ExtResource("1")
+
+[node name="StormGridTrack" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="StormGridEnvironment" type="Node3D" parent="."]
+script = ExtResource("3")
+
+[node name="Racer" type="CharacterBody3D" parent="."]
+script = ExtResource("4")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Racer"]
+position = Vector3(0, 0.45, 0)
+shape = SubResource("Capsule")
+
+[node name="ChaseCamera" type="Camera3D" parent="."]
+current = true
+far = 300.0
+script = ExtResource("5")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="RacingHUD" type="Control" parent="CanvasLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("6")

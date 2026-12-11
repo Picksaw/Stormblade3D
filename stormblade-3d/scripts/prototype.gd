@@ -207,7 +207,7 @@ void fragment() {
 		_line(self, crack, Color(0.47, 0.78, 1.0, 0.12), 0.025)
 
 
-func _build_hero() -> void:
+func _build_hero(include_blade: bool = true) -> void:
 	hero = Node3D.new()
 	hero.name = "Stormborn"
 	add_child(hero)
@@ -301,7 +301,8 @@ func _build_hero() -> void:
 		CYAN,
 		0.035
 	)
-	_build_blade(hero)
+	if include_blade:
+		_build_blade(hero)
 
 
 func _build_blade(parent: Node3D) -> void:
