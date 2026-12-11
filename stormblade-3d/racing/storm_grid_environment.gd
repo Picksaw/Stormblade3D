@@ -9,7 +9,7 @@ const PALE := Color("b1e8ee")
 @export var show_particles := true
 @export var show_labels := true
 
-var track
+var track_data
 var structure_beams: Array = []
 var cyan_beams: Array = []
 var violet_beams: Array = []
@@ -17,7 +17,11 @@ var pale_beams: Array = []
 
 
 func _ready() -> void:
-	track = get_node("../StormGridTrack")
+	var track = get_node("../StormGridTrack")
+	track_data = track.get_track_data()
+	if track_data == null:
+		push_error("Storm Grid environment requires valid track data")
+		return
 	_build_course_details()
 	_build_gate(0, "01 / THRESHOLD", CYAN)
 	_build_gate(2, "02 / ASCENT", VIOLET)
@@ -37,14 +41,14 @@ func _beam(list: Array, a: Vector3, b: Vector3, width: float) -> void:
 
 
 func _course_point(segment: int, t: float) -> Vector3:
-	var a: Vector3 = track.ROUTE[segment]
-	var b: Vector3 = track.ROUTE[(segment + 1) % track.ROUTE.size()]
+	var a: Vector3 = track_data.get_point(segment)
+	var b: Vector3 = track_data.get_point((segment + 1) % track_data.get_point_count())
 	return a.lerp(b, t)
 
 
 func _direction(segment: int) -> Vector3:
-	var a: Vector3 = track.ROUTE[segment]
-	var b: Vector3 = track.ROUTE[(segment + 1) % track.ROUTE.size()]
+	var a: Vector3 = track_data.get_point(segment)
+	var b: Vector3 = track_data.get_point((segment + 1) % track_data.get_point_count())
 	return (b - a).normalized()
 
 
@@ -53,14 +57,14 @@ func _side(direction: Vector3) -> Vector3:
 
 
 func _build_course_details() -> void:
-	var count: int = track.ROUTE.size()
+	var count: int = track_data.get_point_count()
 	for i in range(count):
 		var next := (i + 1) % count
-		var a: Vector3 = track.ROUTE[i]
-		var b: Vector3 = track.ROUTE[next]
+		var a: Vector3 = track_data.get_point(i)
+		var b: Vector3 = track_data.get_point(next)
 		# Reuse the surface's corner offsets so edge strips follow its exact outline.
-		var offset_a: Vector3 = track._corner_offset(i)
-		var offset_b: Vector3 = track._corner_offset(next)
+		var offset_a: Vector3 = track_data.get_corner_offset(i)
+		var offset_b: Vector3 = track_data.get_corner_offset(next)
 		var lift := Vector3(0, 0.07, 0)
 		for sign_side in [-1.0, 1.0]:
 			var edge_a: Vector3 = a + offset_a * sign_side + lift
@@ -82,8 +86,8 @@ func _build_course_details() -> void:
 				var t := float(j) / 8.0
 				var middle := _course_point(i, t) + lift
 				for sign_side in [-1.0, 1.0]:
-					var outer: Vector3 = middle + side * (track.track_width * 0.44 * sign_side)
-					var inner: Vector3 = middle + side * (track.track_width * 0.36 * sign_side)
+					var outer: Vector3 = middle + side * (track_data.get_width() * 0.44 * sign_side)
+					var inner: Vector3 = middle + side * (track_data.get_width() * 0.36 * sign_side)
 					_beam(violet_beams, inner, outer, 0.12)
 
 
@@ -92,7 +96,7 @@ func _build_gate(segment: int, title: String, color: Color) -> void:
 	var center := _course_point(segment, 0.5)
 	var direction := _direction(segment)
 	var side := _side(direction)
-	var half_width: float = track.track_width * 0.5 + 2.2
+	var half_width: float = track_data.get_width() * 0.5 + 2.2
 	var gate_height := 8.0
 	var left := center - side * half_width
 	var right := center + side * half_width

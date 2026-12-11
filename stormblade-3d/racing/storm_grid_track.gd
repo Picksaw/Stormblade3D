@@ -2,68 +2,51 @@ extends Node3D
 ## Hand-authored closed course. Coordinates are provisional world units.
 ## The same points and cumulative distances are intended for all future race systems.
 
-# Consecutive points form connected slopes. The last point joins the first.
-const ROUTE := [
-	Vector3(0, 0, 35),
-	Vector3(0, 0, -30),
-	Vector3(0, 4, -75),
-	Vector3(25, 8, -100),
-	Vector3(85, 8, -100),
-	Vector3(110, 8, -75),
-	Vector3(110, 3, -20),
-	Vector3(85, 0, 5),
-	Vector3(35, 0, 5),
-	Vector3(35, 0, 35),
-]
+const StormGridTemplate = preload("res://racing/track_data/storm_grid_template.gd")
 
 @export_range(6.0, 30.0, 0.5) var track_width := 14.0
 @export var show_landmarks := true
 
-var cumulative_distances: PackedFloat32Array = []
+var track_data
+var cumulative_distances := PackedFloat32Array()
 var total_length := 0.0
 
 
 func _ready() -> void:
-	_rebuild_distances()
+	if get_track_data() == null:
+		return
 	_build_surface()
 	if show_landmarks:
 		_build_landmarks()
 
 
-func _rebuild_distances() -> void:
-	cumulative_distances.clear()
-	total_length = 0.0
-	for i in range(ROUTE.size()):
-		cumulative_distances.append(total_length)
-		total_length += ROUTE[i].distance_to(ROUTE[(i + 1) % ROUTE.size()])
+func set_track_data(data) -> bool:
+	# Inject a validated alternative before adding this builder to the scene tree.
+	# Replacing data after construction would leave geometry and collision out of sync.
+	if is_inside_tree() or data == null or not data.is_valid():
+		return false
+	track_data = data
+	track_width = data.get_width()
+	_sync_distance_cache()
+	return true
+
+
+func _sync_distance_cache() -> void:
+	cumulative_distances = track_data.get_cumulative_distances()
+	total_length = track_data.get_total_length()
+
+
+func get_track_data():
+	if track_data == null:
+		track_data = StormGridTemplate.create(track_width)
+		if track_data != null:
+			_sync_distance_cache()
+	return track_data
 
 
 func sample_course(distance: float) -> Dictionary:
-	# Distance is measured in 3D along the closed centerline.
-	if cumulative_distances.size() != ROUTE.size():
-		_rebuild_distances()
-	var wrapped := fposmod(distance, total_length)
-	for i in range(ROUTE.size()):
-		var a: Vector3 = ROUTE[i]
-		var b: Vector3 = ROUTE[(i + 1) % ROUTE.size()]
-		var length := a.distance_to(b)
-		if wrapped <= cumulative_distances[i] + length or i == ROUTE.size() - 1:
-			var t := clampf((wrapped - cumulative_distances[i]) / length, 0.0, 1.0)
-			return {"position": a.lerp(b, t), "direction": (b - a).normalized(), "segment": i}
-	return {}
-
-
-func _corner_offset(index: int) -> Vector3:
-	var previous: Vector3 = ROUTE[posmod(index - 1, ROUTE.size())]
-	var current: Vector3 = ROUTE[index]
-	var following: Vector3 = ROUTE[(index + 1) % ROUTE.size()]
-	var incoming := Vector3(current.x - previous.x, 0, current.z - previous.z).normalized()
-	var outgoing := Vector3(following.x - current.x, 0, following.z - current.z).normalized()
-	var normal_a := Vector3(-incoming.z, 0, incoming.x)
-	var normal_b := Vector3(-outgoing.z, 0, outgoing.x)
-	var miter := (normal_a + normal_b).normalized()
-	var denominator := maxf(miter.dot(normal_a), 0.25)
-	return miter * (track_width * 0.5 / denominator)
+	var data = get_track_data()
+	return data.sample(distance) if data != null else {}
 
 
 func _material(color: Color) -> StandardMaterial3D:
@@ -93,12 +76,13 @@ func _build_surface() -> void:
 	var collision_faces := PackedVector3Array()
 	floor_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _material(Color("101936")))
 	line_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _material(Color(0.38, 0.69, 1.0, 0.32)))
-	for i in range(ROUTE.size()):
-		var next := (i + 1) % ROUTE.size()
-		var a: Vector3 = ROUTE[i]
-		var b: Vector3 = ROUTE[next]
-		var offset_a := _corner_offset(i)
-		var offset_b := _corner_offset(next)
+	var data = get_track_data()
+	for i in range(data.get_point_count()):
+		var next: int = (i + 1) % data.get_point_count()
+		var a: Vector3 = data.get_point(i)
+		var b: Vector3 = data.get_point(next)
+		var offset_a: Vector3 = data.get_corner_offset(i)
+		var offset_b: Vector3 = data.get_corner_offset(next)
 		var left_a := a - offset_a
 		var right_a := a + offset_a
 		var left_b := b - offset_b

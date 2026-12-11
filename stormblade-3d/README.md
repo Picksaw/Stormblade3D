@@ -73,3 +73,9 @@ The separate `StormGridEnvironment` node adds cyan edge accents, directional che
 Open `racing/track_preview.tscn` and press **F6**, then press **C** to compare the overhead and angled views. Inspect the gate clearance and visibility of edge markings, slope ticks, signs and landmarks from both perspectives; move around in the editor viewport for a closer look. Select `StormGridEnvironment` in the scene tree to toggle **Show Particles** and **Show Labels** in the Inspector before running. The gates have no checkpoint logic or collision. There is no racer, boost or race progression in this scene.
 
 This refinement has not been run in Godot or tested on Android in the development environment. Please check appearance, occlusion, performance and any editor errors before treating it as visually validated.
+
+### Track-data architecture foundation
+
+The original P-shaped course is now defined in `racing/track_data/storm_grid_template.gd` and sampled through `track_data.gd`. The existing track builder and environmental layer share this data; no procedural generation or race logic is implemented. See [TRACK_ARCHITECTURE.md](racing/TRACK_ARCHITECTURE.md) for the implemented contract and proposed future interfaces.
+
+Run `godot --headless --path stormblade-3d --script res://tests/test_track.gd` from the repository root to check route points, distance sampling, tangents, lateral vectors, elevation, input validation and copy safety. Also open `racing/track_preview.tscn`, press **F6**, switch views with **C**, and compare the original route, ramps, markings, gates and landmarks. In the editor use **Debug → Visible Collision Shapes** while running to inspect collision alignment. Run the existing movement test (`res://tests/test_movement.gd`) and main scene (**F5**) for regression coverage. These checks remain unexecuted in this sandbox; they do not substitute for Android testing.
