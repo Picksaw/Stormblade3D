@@ -8,8 +8,6 @@ const HOOD := Color("1b2a5e")
 const CAPE := Color("16224d")
 const BLADE := Color("dff9ff")
 const GOLD := Color("ffd166")
-const BOUNDS := Vector2(11.0, 13.0)
-const SPEED := 4.0
 
 var hero: Node3D
 var cape_left: Node3D
@@ -18,39 +16,16 @@ var leg_left: Node3D
 var leg_right: Node3D
 var camera: Camera3D
 var hud: Control
-var direction := Vector2.ZERO
-var velocity := Vector2.ZERO
 var camera_perspective := false
-var paused := false
-var motion_time := 0.0
+@onready var movement = $Movement
 
 
 func _ready() -> void:
 	_build_world()
 	_build_hero()
+	movement.configure(hero, cape_left, cape_right, leg_left, leg_right)
 	_build_camera()
 	_build_hud()
-
-
-func _physics_process(delta: float) -> void:
-	if paused:
-		return
-	var keyboard := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-	var input_dir: Vector2 = direction if direction.length() > 0.05 else keyboard
-	velocity = velocity.move_toward(input_dir * SPEED, 22.0 * delta)
-	var next := hero.position + Vector3(velocity.x, 0.0, velocity.y) * delta
-	hero.position = Vector3(
-		clampf(next.x, -BOUNDS.x, BOUNDS.x), 0.0, clampf(next.z, -BOUNDS.y, BOUNDS.y)
-	)
-	if input_dir.length() > 0.05:
-		var target := atan2(-input_dir.x, -input_dir.y)
-		hero.rotation.y = lerp_angle(hero.rotation.y, target, minf(1.0, delta * 14.0))
-	motion_time += delta * (3.5 + velocity.length() * 2.0)
-	var amount := clampf(velocity.length() / SPEED, 0.0, 1.0)
-	leg_left.rotation.x = sin(motion_time) * 0.28 * amount
-	leg_right.rotation.x = -sin(motion_time) * 0.28 * amount
-	cape_left.rotation.y = sin(motion_time * 0.55) * 0.035 * amount
-	cape_right.rotation.y = -sin(motion_time * 0.55) * 0.035 * amount
 
 
 func _process(delta: float) -> void:
@@ -77,20 +52,11 @@ func set_camera_mode(perspective: bool) -> void:
 
 
 func set_move(value: Vector2) -> void:
-	direction = value.limit_length(1.0)
+	movement.set_touch_direction(value)
 
 
 func set_paused(value: bool) -> void:
-	paused = value
-	if value:
-		direction = Vector2.ZERO
-		velocity = Vector2.ZERO
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		direction = Vector2.ZERO
-		velocity = Vector2.ZERO
+	movement.set_paused(value)
 
 
 func _material(color: Color, transparent := false) -> StandardMaterial3D:

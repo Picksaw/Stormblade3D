@@ -1,6 +1,6 @@
 # Stormblade 3D — visual prototype
 
-A separate Godot project inspired by the Visual Design Bible in the repository root. This is an **unvalidated, work-in-progress visual prototype**, not a complete game. Survival, Racing, score, health, blade throwing, dash, saves, accounts, leaderboards and extra maps are not implemented.
+A separate Godot project inspired by the Visual Design Bible in the repository root. This is an **unvalidated, work-in-progress visual prototype**, not a complete game. The arena movement foundation is in progress. Complete Survival and Racing modes, score, health, blade throwing, dash, saves, accounts, leaderboards, extra maps and procedural generation are not implemented.
 
 ## Open and run locally
 
@@ -17,6 +17,29 @@ The project uses Godot's Compatibility renderer, GDScript and built-in geometry/
 - **Desktop:** arrow keys move; **C** switches between overhead and perspective; **P** or **Escape** pauses/resumes.
 - **Touch:** drag in the lower-left area to move, release to stop. Use the top-right camera and pause buttons. Touch behavior needs physical-device validation.
 - The prototype is configured for landscape. Camera views use the same scene and character; their appearance at gameplay scale still requires comparison.
+
+## Movement testing and tuning
+
+1. In Godot 4.4.1, import the project and press **F5**. Use the arrow keys to move freely; there is no automatic forward motion.
+2. Hold each direction, release it, and quickly reverse direction. Check initial response, stopping distance, turns and whether the hood faces the desired direction without snapping.
+3. Hold an arrow for a fixed time, then hold two perpendicular arrows for the same time. Compare travel across the grid: full-speed diagonal movement should cover the same distance as straight movement. Keep away from the boundary during the comparison.
+4. Move into each edge and corner. The player should stay within the arena and continue sliding along an edge when a diagonal direction is held. Look for jitter, sticking or walking animation while completely blocked.
+5. Press **C** and repeat in both camera views. Press **P** to pause and release all keys before resuming; confirm that movement stops. Change window focus while moving and check that it does not drift afterward.
+6. On Android, drag the lower-left virtual stick gently and fully in different directions; verify analog response, release to stop, simultaneous camera/pause taps and focus loss. Physical touch behavior is not yet verified.
+
+For tuning, open `scenes/prototype.tscn`, select **Movement** in the Scene dock, and edit its exported properties in the Inspector. Defaults: `Max Speed` **4.0** units/second; `Acceleration` **30.0** and `Deceleration` **38.0** units/second²; `Facing Response` **14.0** (larger turns faster); `Touch Deadzone` **0.08**; `Arena Half Extents` **(11, 13)** units on X/Z. Change one value at a time and rerun. The rectangular bounds limit the player's origin, not a physics collider; they are provisional for Storm Grid and should be reconfigured for a different arena. Partial stick displacement moves more slowly; full diagonals are capped to full straight-line speed.
+
+Optional automated checks, from a terminal with Godot on PATH (use the executable name for your installation):
+
+```sh
+godot --headless --path stormblade-3d --script res://tests/test_movement.gd
+```
+
+They check diagonal speed, stopping, boundary sliding, dead zone and pause reset. These checks have been authored but **not run in Godot** in this environment. They do not replace an editor feel test or Android touchscreen testing.
+
+## Future map direction
+
+A future hybrid system will combine handcrafted map templates with seeded procedural obstacle layouts and per-map geometry, palettes and rules. No generator or map architecture has been implemented here.
 
 ## Android
 
