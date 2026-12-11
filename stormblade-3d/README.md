@@ -95,3 +95,17 @@ In the editor, check acceleration, coasting, braking, steering at both speeds, m
 Optional state checks from the repository root: `godot --headless --path stormblade-3d --script res://tests/test_racing.gd`. Also run `test_track.gd` and `test_movement.gd` for regressions. These checks do not simulate a full race or physical touch.
 
 **Validation status:** this test scene, controller, camera, touch UI and automated checks have not been run in Godot or on Android in the development environment. Performance, floor collision/adhesion, camera clipping, controls and handling require real editor and device testing before this can be considered a playable milestone.
+
+### Racing ground-contact regression check
+
+The track's one-sided collision triangles use Godot's clockwise winding, separately from the double-sided visual mesh. The racer and track explicitly use collision layer/mask 1. The capsule bottom starts approximately 0.15 units above the sampled centerline; the fall reset remains at `y < -15` and gravity remains enabled.
+
+From the repository root, after installing Godot 4.4.1 Standard, run:
+
+```sh
+godot --headless --path stormblade-3d --script res://tests/test_racing_ground.gd
+```
+
+This check is intended to verify generated collision winding and layers, spawn ray, settling, forward motion, steering and movement on the existing incline. Then open `racing/racing_test.tscn`, press **F6**, and manually check idle contact, accelerating, steering and the existing slopes with **Debug → Visible Collision Shapes** enabled. Driving beyond the edges can still cause a fall; there are no track guardrails.
+
+The collision winding and source-level checks were examined in the development environment, but this physics test and gameplay have **not** been run there because no Godot executable is available. Please report the test output and editor behavior; do not treat ground contact as validated until the engine test succeeds.

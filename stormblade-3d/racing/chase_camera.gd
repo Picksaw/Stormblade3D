@@ -53,12 +53,12 @@ func _physics_process(delta: float) -> void:
 	camera_heading = lerp_angle(
 		camera_heading, racer.heading, 1.0 - exp(-rotation_response * delta)
 	)
-	var desired := _desired_position()
-	var origin := racer.global_position + Vector3.UP * 0.7
+	var desired: Vector3 = _desired_position()
+	var origin: Vector3 = racer.global_position + Vector3.UP * 0.7
 	# Keep the camera in front of track geometry instead of clipping through it.
-	var query := PhysicsRayQueryParameters3D.create(origin, desired)
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, desired)
 	query.exclude = [racer.get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
 		desired = hit.position + hit.normal * 0.25
 	global_position = global_position.lerp(desired, 1.0 - exp(-follow_response * delta))

@@ -21,6 +21,8 @@ script = ExtResource("2")
 script = ExtResource("3")
 
 [node name="Racer" type="CharacterBody3D" parent="."]
+collision_layer = 1
+collision_mask = 1
 script = ExtResource("4")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Racer"]

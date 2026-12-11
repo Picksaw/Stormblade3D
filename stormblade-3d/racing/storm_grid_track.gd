@@ -88,8 +88,10 @@ func _build_surface() -> void:
 		var left_b := b - offset_b
 		var right_b := b + offset_b
 		_quad(floor_mesh, left_a, right_a, right_b, left_b)
+		# Godot's clockwise face normal must point up for one-sided floor collision.
+		# The visual mesh remains unchanged; only the collision winding is reversed.
 		collision_faces.append_array(
-			PackedVector3Array([left_a, right_a, right_b, left_a, right_b, left_b])
+			PackedVector3Array([left_a, right_b, right_a, left_a, left_b, right_b])
 		)
 		# Subtle seams and cross-grid, all batched in one mesh.
 		var lift := Vector3(0, 0.025, 0)
@@ -118,6 +120,8 @@ func _build_surface() -> void:
 	add_child(lines)
 	var body := StaticBody3D.new()
 	body.name = "CourseCollision"
+	body.collision_layer = 1
+	body.collision_mask = 1
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(collision_faces)
 	var collider := CollisionShape3D.new()

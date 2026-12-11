@@ -26,9 +26,9 @@ func _process(_delta: float) -> void:
 
 
 func _safe_rect() -> Rect2:
-	var visible := get_viewport_rect().size
+	var visible: Vector2 = get_viewport_rect().size
 	var window_size := Vector2(DisplayServer.window_get_size())
-	var safe := DisplayServer.get_display_safe_area()
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
 	if window_size.x <= 0 or window_size.y <= 0 or safe.size.x <= 0 or safe.size.y <= 0:
 		return Rect2(Vector2.ZERO, visible)
 	var scale_factor := visible / window_size
@@ -42,7 +42,7 @@ func _draw() -> void:
 	if racer == null:
 		return
 	var safe := _safe_rect()
-	var font := ThemeDB.fallback_font
+	var font: Font = ThemeDB.fallback_font
 	var cyan := Color("79f2ff")
 	var left := safe.position + Vector2(20, 24)
 	draw_string(font, left, "STORM GRID / MOVEMENT TEST", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, cyan)
@@ -55,7 +55,9 @@ func _draw() -> void:
 		16,
 		Color("c9fbff")
 	)
-	var state := "READY" if racer.cooldown_remaining <= 0.0 else "%.1fs" % racer.cooldown_remaining
+	var state: String = (
+		"READY" if racer.cooldown_remaining <= 0.0 else "%.1fs" % racer.cooldown_remaining
+	)
 	draw_string(
 		font, left + Vector2(0, 42), "BOOST " + state, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, cyan
 	)
