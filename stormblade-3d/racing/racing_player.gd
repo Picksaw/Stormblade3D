@@ -42,6 +42,12 @@ var last_safe_position := Vector3.ZERO
 var last_safe_heading := 0.0
 var has_safe_position := false
 var safe_check_timer := 0.0
+var route_builders: Array[Node] = []
+var recovery_origin := Vector3.ZERO
+var recovery_origin_valid := false
+var last_recovery_position := Vector3.ZERO
+var last_recovery_time := -100000
+var recovery_locked := false
 
 
 func _ready() -> void:
@@ -93,6 +99,10 @@ func _build_trail() -> void:
 	visual.add_child(trail)
 
 
+func configure_recovery(builders: Array[Node]) -> void:
+	route_builders = builders.duplicate()
+
+
 func set_touch_input(value: Vector2, active: bool) -> void:
 	touch_direction = value.limit_length(1.0)
 	touch_active = active
@@ -119,15 +129,20 @@ func reset_racer() -> void:
 	cooldown_remaining = 0.0
 	has_safe_position = false
 	safe_check_timer = 0.0
+	recovery_origin_valid = false
+	recovery_locked = false
+	last_recovery_time = -100000
 	if visual != null:
 		visual.rotation.y = heading
 
 
-func launch_from_jump(direction: Vector3, minimum_speed: float, upward_impulse: float) -> void:
+func launch_from_jump(direction: Vector3, minimum_speed: float, upward_impulse: float) -> bool:
 	# Only launch while genuinely grounded and travelling toward the ramp lip.
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
 	if not paused and is_on_floor() and horizontal.dot(direction) >= minimum_speed:
 		velocity.y = maxf(velocity.y, upward_impulse)
+		return true
+	return false
 
 
 func _nearest_on_segment(point: Vector3, a: Vector3, b: Vector3) -> Dictionary:
@@ -188,16 +203,29 @@ func _update_safe_position() -> void:
 
 	if candidate.is_empty() or best > 225.0:
 		return
+	var confirmed: Dictionary = _verify_recovery_candidate(builder, candidate)
+	if confirmed.is_empty():
+		return
+	last_safe_position = confirmed.position
+	last_safe_heading = confirmed.heading
+	has_safe_position = true
+
+
+func _verify_recovery_candidate(builder: Node, candidate: Dictionary) -> Dictionary:
 	var center: Vector3 = candidate.position
+	var space := get_world_3d().direct_space_state
 	var verify := PhysicsRayQueryParameters3D.create(
-		center + Vector3.UP * 3.0, center - Vector3.UP * 3.0
+		center + Vector3.UP * 1.0, center - Vector3.UP * 1.0
 	)
 	verify.exclude = [get_rid()]
 	verify.collision_mask = collision_mask
 	verify.hit_back_faces = false
 	var confirmed: Dictionary = space.intersect_ray(verify)
-	if confirmed.is_empty() or confirmed.collider != body or confirmed.normal.y < 0.7:
-		return
+	if confirmed.is_empty() or confirmed.normal.y < 0.9:
+		return {}
+	var body: Node = confirmed.collider
+	if body.get_parent() != builder or absf(confirmed.position.y - center.y) > 0.3:
+		return {}
 	var candidate_position: Vector3 = confirmed.position + Vector3.UP * 0.2
 	var shape_node: CollisionShape3D = get_node("CollisionShape3D")
 	var clearance := PhysicsShapeQueryParameters3D.new()
@@ -206,20 +234,79 @@ func _update_safe_position() -> void:
 	clearance.exclude = [get_rid()]
 	clearance.collision_mask = collision_mask
 	if not space.intersect_shape(clearance, 1).is_empty():
-		return
+		return {}
 	var tangent: Vector3 = candidate.direction
-	last_safe_position = candidate_position
-	last_safe_heading = atan2(-tangent.x, -tangent.z)
-	has_safe_position = true
+	return {"position": candidate_position, "heading": atan2(-tangent.x, -tangent.z)}
+
+
+func _find_recovery(origin: Vector3, avoid_recent: bool) -> Dictionary:
+	# Search only explicitly registered connected main-route builders, never jump
+	# decks. Candidates are inset from ends and tested against actual collision.
+	var best: Dictionary = {}
+	var best_distance := INF
+	for builder in route_builders:
+		if not is_instance_valid(builder):
+			continue
+		var data = builder.call("get_track_data")
+		var excluded: PackedInt32Array = builder.get("excluded_segments")
+		for i in range(data.get_point_count()):
+			if excluded.has(i):
+				continue
+			var segment: Dictionary = data.get_segment(i)
+			var a: Vector3 = segment.start
+			var b: Vector3 = segment.end
+			var length: float = Vector2(b.x - a.x, b.z - a.z).length()
+			if length < 24.0 or absf(b.y - a.y) / length > 0.06:
+				continue
+			# Include further points on the same long segment if a recent point
+			# repeatedly failed, rather than always choosing the same projection.
+			var probes: Array[Vector3] = [origin]
+			if avoid_recent:
+				var direction: Vector3 = (b - a).normalized()
+				probes.append(origin + direction * 20.0)
+				probes.append(origin - direction * 20.0)
+			for probe in probes:
+				var proposal: Dictionary = _nearest_on_segment(probe, a, b)
+				if proposal.is_empty():
+					continue
+				var p: Vector3 = proposal.position
+				if avoid_recent and p.distance_to(last_recovery_position) < 12.0:
+					continue
+				var distance: float = p.distance_squared_to(origin)
+				if distance >= best_distance:
+					continue
+				var verified: Dictionary = _verify_recovery_candidate(builder, proposal)
+				if not verified.is_empty():
+					best = verified
+					best_distance = distance
+	return best
 
 
 func recover_to_safe() -> void:
-	# Keep boost recharge and any future race progress; only motion is cleared.
-	global_position = last_safe_position if has_safe_position else spawn_position
-	heading = last_safe_heading if has_safe_position else spawn_heading
+	# Preserve cooldown and progress. A quick repeated recovery tries a different
+	# verified route location; do not continuously teleport the player.
+	var now: int = Time.get_ticks_msec()
+	var repeated: bool = now - last_recovery_time < 8000
+	var origin: Vector3 = recovery_origin if recovery_origin_valid else global_position
+	var candidate: Dictionary = _find_recovery(origin, repeated)
+	if candidate.is_empty() and repeated:
+		candidate = _find_recovery(origin, false)
+	if not candidate.is_empty():
+		global_position = candidate.position
+		heading = candidate.heading
+	elif has_safe_position:
+		global_position = last_safe_position
+		heading = last_safe_heading
+	else:
+		global_position = spawn_position
+		heading = spawn_heading
+	last_recovery_position = global_position
+	last_recovery_time = now
+	recovery_locked = true
 	velocity = Vector3.ZERO
 	speed = 0.0
-	visual.rotation.y = heading
+	if visual != null:
+		visual.rotation.y = heading
 
 
 func activate_boost() -> bool:
@@ -303,7 +390,16 @@ func _physics_process(delta: float) -> void:
 	trail.emitting = absf(speed) > 4.0 or boosting
 	trail.scale_amount_max = lerpf(0.08, 0.20, ratio) if not boosting else 0.32
 	safe_check_timer -= delta
-	if is_on_floor() and safe_check_timer <= 0.0:
+	if (
+		is_on_floor()
+		and recovery_locked
+		and global_position.distance_to(last_recovery_position) > 8.0
+	):
+		recovery_locked = false
+	if is_on_floor() and not recovery_locked:
+		recovery_origin = global_position
+		recovery_origin_valid = true
+	if is_on_floor() and not recovery_locked and safe_check_timer <= 0.0:
 		_update_safe_position()
 		safe_check_timer = 0.2
 	if global_position.y < -15.0:

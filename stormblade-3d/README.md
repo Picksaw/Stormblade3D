@@ -114,9 +114,9 @@ The collision winding and source-level checks were examined in the development e
 
 In `racing/racing_test.tscn`, the original P-shaped course remains available. Near its upper corner follow **EAST LOOP** for a long connected extension; near the far corner follow **OUTER LOOP** for a still larger loop. Both routes rejoin their parent at existing course points. The original `track_preview.tscn` stays unchanged. The two added branches use the shared track data and builder, each excluding its implicit closing segment because its parent already supplies that connection.
 
-**STORM CUT** and **CROWN CUT** are optional cyan-edged jump decks on the East Loop. Approach their signs at speed, align with the ramp and continue accelerating across the gap. Storm Cut has the higher minimum launch speed (32 units/s); Crown Cut's minimum is 18 units/s. Launch applies upward velocity only when grounded and travelling toward the lip. Gravity and landing remain physical; a failed jump can fall into the void. Speeds and impulse values require real-device tuning.
+**STORM CUT** and **CROWN CUT** are optional cyan-edged jump decks on the East Loop. Approach their signs at speed, align with the ramp and continue accelerating across the gap. Storm Cut has the higher minimum launch speed (26 units/s); Crown Cut's minimum is 18 units/s. Launch applies upward velocity only when grounded and travelling toward the lip. Gravity and landing remain physical; a failed jump can fall into the void. Speeds and impulse values require real-device tuning.
 
-During a fall, the racer returns to its most recent verified, track-aligned safe point. Candidates are restricted to the collision surface last under the grounded racer, checked by a downward ray and capsule clearance, and kept away from segment endpoints. This avoids choosing a merely nearby deck on another level. If no safe contact has ever been recorded, the original spawn is the fallback. Fall recovery clears movement but preserves boost cooldown; **R** still explicitly resets to the start. There is currently no lap or standings state to preserve.
+During a fall or manual recovery, the racer searches the registered connected main routes for the nearest level candidate to the last grounded position. Candidates are checked by a downward ray and capsule clearance, and kept away from segment endpoints; jump decks are excluded. A rapid repeated recovery tries a different candidate. The last verified safe point, then original spawn, are fallbacks. Recovery clears movement but preserves boost cooldown; **R** and RESET perform local recovery. There is currently no lap or standings state to preserve.
 
 The added equal-width route centerlines total approximately 9.0 times the original centerline length (a rough surface-area proxy that excludes overlaps, miter corners and jump decks), not a measured playable-area guarantee. The expansion is handcrafted and modular, not a seeded generator.
 
@@ -125,15 +125,16 @@ For review, run the Racing scene with **F6** and follow both branches; test both
 ### Racing correction work in progress
 
 The Racing HUD now includes a vector map sourced from the track and shortcut
-coordinates. Press **M** or use the MAP button to switch world/local views.
-Down brakes then reverses; R or RESET returns to the last verified level route
-point without resetting boost cooldown. Jump decks are intentionally excluded
+coordinates. Press **M** or tap the map to switch world/local views.
+Down brakes then reverses; R or RESET searches nearby registered level routes
+without resetting boost cooldown. Jump decks are intentionally excluded
 from recovery. Ground and air steering are independently tunable in the racer.
 
-These changes are **not yet gameplay-validated**. Recovery uses the last
-verified route point, not a nearest-reachable search, and repeated recovery
-loops are not yet detected. Shortcut landing distances, ramp intersections,
-turning and touch layout still need Godot and physical-device testing.
+These changes are **not yet gameplay-validated**. The recovery search assumes
+the explicitly registered routes are connected; it does not prove pathfinding
+reachability. Repeated recoveries within eight seconds try a different checked
+point, but this does not prove every trap is resolved. Shortcut landings, ramp
+intersections, turning and touch layout still need Godot and device testing.
 
 With Godot 4.4.1 installed, run the existing tests and the new diagnostic:
 
@@ -141,9 +142,15 @@ With Godot 4.4.1 installed, run the existing tests and the new diagnostic:
 godot --headless --path . --script res://tests/test_racing_ground.gd
 godot --headless --path . --script res://tests/test_racing_expansion.gd
 godot --headless --path . --script res://tests/test_track_validation.gd
+godot --headless --path . --script res://tests/test_racing_controls.gd
+godot --headless --path . --script res://tests/test_racing_jumps.gd
+python3 tests/test_jump_geometry.py
 ```
 
 The geometry diagnostic reports suspicious overlaps as warnings rather than
 assuming bridges or shared junctions are errors. It is a conservative centerline
 check, not a collision, reachability or clearance proof. Inspect its output and
 exercise both shortcuts at different speeds before shipping.
+
+The Python jump test checks ideal ballistic centerlines only; it does not model
+trigger timing, body collision, changing throttle, slope contact or air steering.

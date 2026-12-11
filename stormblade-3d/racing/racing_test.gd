@@ -19,6 +19,10 @@ func _ready() -> void:
 	if course != null:
 		var spawn: Dictionary = course.sample(6.0)
 		racer.set_spawn(spawn.position, spawn.tangent)
+	var recovery_routes: Array[Node] = [
+		$StormGridTrack, $StormGridExpansion/ExtendedCourse, $StormGridExpansion/OuterCourse
+	]
+	racer.configure_recovery(recovery_routes)
 	camera.configure(racer)
 	hud.racer = racer
 	hud.configure_minimap($StormGridTrack, $StormGridExpansion)

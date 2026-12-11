@@ -5,6 +5,7 @@ var launch_direction := Vector3.FORWARD
 var minimum_speed := 0.0
 var upward_impulse := 0.0
 var jump_width := 6.0
+var launched: Dictionary = {}
 
 
 func configure(
@@ -26,9 +27,21 @@ func _ready() -> void:
 	var collision := CollisionShape3D.new()
 	collision.shape = box
 	add_child(collision)
-	body_entered.connect(_on_body_entered)
+	body_exited.connect(_on_body_exited)
 
 
-func _on_body_entered(body: Node3D) -> void:
-	if body is CharacterBody3D and body.has_method("launch_from_jump"):
-		body.call("launch_from_jump", launch_direction, minimum_speed, upward_impulse)
+func _physics_process(_delta: float) -> void:
+	# A racer can enter below the threshold and accelerate while in the zone.
+	# Retry while overlapping, but launch at most once per crossing.
+	for body in get_overlapping_bodies():
+		if body is CharacterBody3D and body.has_method("launch_from_jump"):
+			var id: int = body.get_instance_id()
+			if (
+				not launched.has(id)
+				and body.call("launch_from_jump", launch_direction, minimum_speed, upward_impulse)
+			):
+				launched[id] = true
+
+
+func _on_body_exited(body: Node3D) -> void:
+	launched.erase(body.get_instance_id())

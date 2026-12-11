@@ -77,7 +77,16 @@ func _run() -> void:
 		racer.last_safe_position.distance_to(previous) < 0.01, "Jump deck replaced safe route point"
 	)
 	racer.recover_to_safe()
-	_check(racer.global_position.distance_to(previous) < 0.1, "Recovery did not return to route")
+	_check(
+		racer.global_position.distance_to(Vector3(189, 12, -285)) < 40.0,
+		"Recovery did not select a nearby main route"
+	)
+	var first_recovery: Vector3 = racer.global_position
+	racer.recover_to_safe()
+	_check(
+		racer.global_position.distance_to(first_recovery) >= 10.0,
+		"Repeated recovery did not try a different location"
+	)
 	scene.queue_free()
 	if failed:
 		quit(1)
