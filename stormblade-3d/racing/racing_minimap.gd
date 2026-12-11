@@ -20,7 +20,9 @@ func configure(main_track, expansion, player) -> void:
 	jump_markers.clear()
 	_add_track(main_track)
 	_add_track(expansion.get_node("ExtendedCourse"))
-	_add_track(expansion.get_node("OuterCourse"))
+	var outer: Node = expansion.get_node_or_null("OuterCourse")
+	if outer != null:
+		_add_track(outer)
 	for jump in Expansion.JUMPS:
 		_add_line(jump.start, jump.approach, "ramp")
 		_add_line(jump.approach, jump.lip, "ramp")

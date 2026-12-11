@@ -31,8 +31,8 @@ static func validate(builders: Array, jumps: Array) -> Dictionary:
 				errors.append("Excessive grade: %s %d" % [builder.name, i])
 			if horizontal >= 24.0 and absf(b.y - a.y) / horizontal <= 0.06:
 				recovery_count += 1
-			var offset_a: Vector3 = data.get_corner_offset(i)
-			var offset_b: Vector3 = data.get_corner_offset((i + 1) % data.get_point_count())
+			var offset_a: Vector3 = builder.get_surface_offset(i)
+			var offset_b: Vector3 = builder.get_surface_offset((i + 1) % data.get_point_count())
 			var left_a: Vector3 = a - offset_a
 			var right_a: Vector3 = a + offset_a
 			var left_b: Vector3 = b - offset_b

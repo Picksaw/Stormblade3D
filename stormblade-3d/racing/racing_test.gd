@@ -19,9 +19,10 @@ func _ready() -> void:
 	if course != null:
 		var spawn: Dictionary = course.sample(6.0)
 		racer.set_spawn(spawn.position, spawn.tangent)
-	var recovery_routes: Array[Node] = [
-		$StormGridTrack, $StormGridExpansion/ExtendedCourse, $StormGridExpansion/OuterCourse
-	]
+	var recovery_routes: Array[Node] = [$StormGridTrack, $StormGridExpansion/ExtendedCourse]
+	var outer: Node = $StormGridExpansion.get_node_or_null("OuterCourse")
+	if outer != null:
+		recovery_routes.append(outer)
 	racer.configure_recovery(recovery_routes)
 	camera.configure(racer)
 	hud.racer = racer

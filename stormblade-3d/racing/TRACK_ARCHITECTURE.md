@@ -13,12 +13,25 @@ Configure the data once with a copied `PackedVector3Array`, positive width and o
 
 `storm_grid_track.gd` is the existing builder: it uses that data for the same floor triangles, collision triangles and grid. `sample_course` and its distance fields remain as compatibility wrappers. Its `set_track_data(data)` accepts an already configured, valid alternative **before the node enters the scene tree**; runtime replacement is deliberately rejected because visual meshes and collision must not get out of sync. The environment reads the builder's shared data; its authored gate indices, monoliths and palette remain Storm Grid-specific and are not a generic placement system. The scene currently assumes the track and environment share an untransformed parent/local coordinate space.
 
-## Planned interfaces — not implemented
+## Bounded branch assembly — experimental
+
+`track_data/route_assembler.gd` assembles the authored outer branch with bounded
+seeded control-point variation. It records segment entry/exit, direction,
+elevation, width, collision, clearance and permitted next types. It checks
+length, grade, extreme reversal and proximity to nonadjacent or existing route
+segments, with conservative vertical separation, retrying and finally rejecting
+invalid candidates. The exact same assembled points go to the track builder,
+minimap and recovery. Open-route endpoint offsets are calculated without the
+excluded closing edge. The current system is limited to variations of one
+handcrafted open route; it is not a library of interchangeable modules or a proof
+of physical reachability. No Godot execution has validated it yet.
+
+## Longer-term interfaces — not implemented
 
 1. **Template provider:** produce a fresh, validated track-data snapshot plus authored anchors/allowed variation ranges. Storm Grid is the first example; copying a template must not mutate it.
 2. **Segment definitions:** declare local geometry/path, entry/exit position and tangent, elevation/width constraints and obstacle/environment sockets. An assembler would align connectors and return a track-data snapshot.
 3. **World definition:** select a template/segment library, palette, geometry and environment/obstacle rules. Visual placement uses track-relative anchors, not gameplay logic.
-4. **Seeded generator:** accept `(world, template, seed, version, options)`, use a local RNG and stable iteration ordering, return a candidate plus reproducibility metadata. It must not depend on global random state. No generator or seeded variations are implemented.
+4. **Seeded generator:** accept `(world, template, seed, version, options)`, use a local RNG and stable iteration ordering, return a candidate plus reproducibility metadata. It must not depend on global random state. Bounded seeded variation of the outer branch is now implemented as described above; a general world generator is not.
 5. **Layout validator:** check continuity, grade, curvature, self-intersections, clearance, traversable width, route connectivity and playable obstacle spacing; produce actionable failures. The current data checks do not establish playability.
 6. **Track and collision builders:** consume the *same validated data snapshot*. The current Storm Grid builder is an initial example, not yet a world-agnostic builder. Future rebuilding must replace geometry and physics together.
 7. **Race-data generation:** derive checkpoints, spawn positions, progress measurements, AI paths and environment sockets from the same validated snapshot; verify ordering and safe placement independently. None of these race systems exist yet.

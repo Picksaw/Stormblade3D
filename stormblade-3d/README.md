@@ -118,7 +118,7 @@ In `racing/racing_test.tscn`, the original P-shaped course remains available. Ne
 
 During a fall or manual recovery, the racer searches the registered connected main routes for the nearest level candidate to the last grounded position. Candidates are checked by a downward ray and capsule clearance, and kept away from segment endpoints; jump decks are excluded. A rapid repeated recovery tries a different candidate. The last verified safe point, then original spawn, are fallbacks. Recovery clears movement but preserves boost cooldown; **R** and RESET perform local recovery. There is currently no lap or standings state to preserve.
 
-The added equal-width route centerlines total approximately 9.0 times the original centerline length (a rough surface-area proxy that excludes overlaps, miter corners and jump decks), not a measured playable-area guarantee. The expansion is handcrafted and modular, not a seeded generator.
+The outer branch now follows an authored sequence of bends and grades instead of the earlier large rectangle. Its interior control points receive bounded deterministic seeded variation, subject to the route assembler checks described below. It is not an unrestricted procedural track generator.
 
 For review, run the Racing scene with **F6** and follow both branches; test both jumps at different speeds, falls from original/elevated/outer sections and jump decks, and landing after recovery. Enable **Debug → Visible Collision Shapes**. From the repository root, run `godot --headless --path stormblade-3d --script res://tests/test_racing_expansion.gd` and the existing ground, track and movement checks. The expansion, jumps and respawns have **not** been exercised in Godot or on Android in the development sandbox; geometry, launch timing, safe-point clearance, performance and handling must be validated before calling this milestone stable.
 
@@ -142,9 +142,11 @@ With Godot 4.4.1 installed, run the existing tests and the new diagnostic:
 godot --headless --path . --script res://tests/test_racing_ground.gd
 godot --headless --path . --script res://tests/test_racing_expansion.gd
 godot --headless --path . --script res://tests/test_track_validation.gd
+godot --headless --path . --script res://tests/test_route_assembler.gd
 godot --headless --path . --script res://tests/test_racing_controls.gd
 godot --headless --path . --script res://tests/test_racing_jumps.gd
 python3 tests/test_jump_geometry.py
+python3 tests/test_outer_layout.py
 ```
 
 The geometry diagnostic reports suspicious overlaps as warnings rather than
@@ -154,3 +156,23 @@ exercise both shortcuts at different speeds before shipping.
 
 The Python jump test checks ideal ballistic centerlines only; it does not model
 trigger timing, body collision, changing throttle, slope contact or air steering.
+
+### Outer course redesign (in progress)
+
+The P-shaped reference remains untouched. The outer branch now uses a shorter,
+non-rectangular sequence of straights, bends and elevation changes between the
+same two East Loop junctions. An assembler applies small deterministic offsets
+to the interior control points, validates segment length, grade, turn reversal,
+self-proximity and proximity to the East Loop, and retries or rejects the route.
+The default seed is `7319`; it can be changed on the expansion node. Segments
+expose connector, width, elevation, collision and compatibility metadata. This
+is bounded variation of a handcrafted branch, **not** a general modular solver;
+its checks do not prove collision clearance, recovery reachability, or gameplay.
+
+Open track ends now use the actual adjoining road direction rather than the
+excluded imaginary closing edge for their edge offsets. Four batched, visual-only
+megastructure assemblies are placed relative to the outer road. They have not
+been visually inspected in Godot and are not finished art. Neither the new
+route nor these structures have been tested on Android. Existing jumps and the
+recovery system still require physics testing. A fully validated bridge/crossing,
+general modular generation and real circuit playthrough remain to be done.

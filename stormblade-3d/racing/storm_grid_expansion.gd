@@ -5,6 +5,7 @@ extends Node3D
 const TrackData = preload("res://racing/track_data/track_data.gd")
 const TrackBuilder = preload("res://racing/storm_grid_track.gd")
 const JumpSpot = preload("res://racing/jump_spot.gd")
+const RouteAssembler = preload("res://racing/track_data/route_assembler.gd")
 
 # Open connector from the original upper corner to its eastern corner. The final
 # implicit closing segment is excluded: the original course already supplies it.
@@ -27,13 +28,25 @@ const EXPANSION_ROUTE := [
 # the original. Its final implicit segment is also supplied by the parent route.
 const OUTER_ROUTE := [
 	Vector3(440, 18, -310),
-	Vector3(520, 20, -390),
-	Vector3(520, 20, -800),
-	Vector3(560, 24, -840),
-	Vector3(1040, 24, -840),
-	Vector3(1080, 24, -800),
-	Vector3(1080, 12, -160),
-	Vector3(1040, 10, -120),
+	Vector3(485, 20, -355),
+	Vector3(510, 24, -430),
+	Vector3(560, 28, -485),
+	Vector3(650, 28, -500),
+	Vector3(715, 26, -475),
+	Vector3(735, 24, -420),
+	Vector3(720, 22, -370),
+	Vector3(755, 20, -325),
+	Vector3(815, 20, -320),
+	Vector3(865, 24, -350),
+	Vector3(915, 24, -325),
+	Vector3(930, 22, -270),
+	Vector3(910, 18, -215),
+	Vector3(865, 16, -180),
+	Vector3(800, 16, -180),
+	Vector3(755, 14, -215),
+	Vector3(690, 14, -220),
+	Vector3(640, 12, -180),
+	Vector3(575, 12, -160),
 	Vector3(500, 10, -120),
 	Vector3(440, 10, -90),
 ]
@@ -64,6 +77,9 @@ const JUMPS := [
 	},
 ]
 
+@export var outer_seed: int = 7319
+var outer_modules: Array[Dictionary] = []
+
 
 func _ready() -> void:
 	_build_extension()
@@ -83,7 +99,12 @@ func _ready() -> void:
 
 func _build_extension() -> void:
 	_build_branch("ExtendedCourse", EXPANSION_ROUTE, "storm_grid_extension")
-	_build_branch("OuterCourse", OUTER_ROUTE, "storm_grid_outer")
+	var generated: Dictionary = RouteAssembler.assemble(OUTER_ROUTE, [EXPANSION_ROUTE], outer_seed)
+	if generated.is_empty():
+		push_error("Outer route rejected by module validation; refusing to build it")
+		return
+	outer_modules = generated.modules
+	_build_branch("OuterCourse", Array(generated.points), "storm_grid_outer")
 	_add_sign(Vector3(85, 11.5, -100), "EAST LOOP")
 	_add_sign(Vector3(440, 21.5, -310), "OUTER LOOP")
 

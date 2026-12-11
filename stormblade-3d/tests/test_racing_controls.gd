@@ -27,7 +27,7 @@ func _run() -> void:
 	var map = scene.get_node("CanvasLayer/RacingHUD").minimap
 	await _frames(90)
 	_check(racer.is_on_floor(), "Racer did not settle")
-	_check(map.segments.size() == 38, "Map route or jump segments missing")
+	_check(map.segments.size() == 50, "Map route or jump segments missing")
 	var clipped: PackedVector2Array = map._clip(
 		Vector2(-10, 5), Vector2(20, 5), Rect2(0, 0, 10, 10)
 	)

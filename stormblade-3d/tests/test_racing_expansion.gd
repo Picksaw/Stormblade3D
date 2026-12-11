@@ -24,7 +24,7 @@ func _run() -> void:
 	var outer = scene.get_node("StormGridExpansion/OuterCourse")
 	_check(original.get_track_data().get_point_count() == 10, "Original route changed")
 	_check(extension.get_track_data().get_point_count() == 12, "Expansion route missing")
-	_check(outer.get_track_data().get_point_count() == 10, "Outer route missing")
+	_check(outer.get_track_data().get_point_count() == 22, "Outer route missing")
 	_check(extension.excluded_segments.has(11), "Extension must not duplicate its closing segment")
 	await _settle(100)
 	_check(racer.is_on_floor(), "Racer did not settle at original spawn")

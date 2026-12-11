@@ -72,6 +72,22 @@ func _quad(mesh: ImmediateMesh, a: Vector3, b: Vector3, c: Vector3, d: Vector3) 
 	_triangle(mesh, a, c, d)
 
 
+func get_surface_offset(index: int) -> Vector3:
+	var data = get_track_data()
+	var count: int = data.get_point_count()
+	var previous: int = posmod(index - 1, count)
+	# Excluded closing edges are not real neighbors: terminate open connectors
+	# perpendicular to their actual incoming/outgoing road instead of mitring
+	# against an imaginary, potentially hundreds-of-units-long closing edge.
+	if excluded_segments.has(previous) and not excluded_segments.has(index):
+		var outgoing: Dictionary = data.get_segment(index)
+		return outgoing.lateral * data.get_width() * 0.5
+	if excluded_segments.has(index) and not excluded_segments.has(previous):
+		var incoming: Dictionary = data.get_segment(previous)
+		return incoming.lateral * data.get_width() * 0.5
+	return data.get_corner_offset(index)
+
+
 func _build_surface() -> void:
 	var floor_mesh := ImmediateMesh.new()
 	var line_mesh := ImmediateMesh.new()
@@ -85,8 +101,8 @@ func _build_surface() -> void:
 		var next: int = (i + 1) % data.get_point_count()
 		var a: Vector3 = data.get_point(i)
 		var b: Vector3 = data.get_point(next)
-		var offset_a: Vector3 = data.get_corner_offset(i)
-		var offset_b: Vector3 = data.get_corner_offset(next)
+		var offset_a: Vector3 = get_surface_offset(i)
+		var offset_b: Vector3 = get_surface_offset(next)
 		var left_a := a - offset_a
 		var right_a := a + offset_a
 		var left_b := b - offset_b

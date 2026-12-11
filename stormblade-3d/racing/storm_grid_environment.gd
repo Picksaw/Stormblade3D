@@ -34,6 +34,8 @@ func _ready() -> void:
 	_add_batch("PaleDetails", pale_beams, PALE)
 	if show_particles:
 		_add_motes()
+	# Expansion is a later sibling, so wait until all scene children are ready.
+	_build_outer_architecture.call_deferred()
 
 
 func _beam(list: Array, a: Vector3, b: Vector3, width: float) -> void:
@@ -140,6 +142,44 @@ func _build_architecture() -> void:
 		_beam(violet_beams, edge[0] + Vector3(0, 0, 0.48), edge[1] + Vector3(0, 0, 0.48), 0.10)
 
 
+func _build_outer_architecture() -> void:
+	var outer: Node = get_node_or_null("../StormGridExpansion/OuterCourse")
+	if outer == null:
+		return
+	var data = outer.call("get_track_data")
+	var silhouettes: Array = []
+	var accents: Array = []
+	# Four deliberately placed assemblies frame turns and straights. They are
+	# visual-only, batched and set well outside the road's collision corridor.
+	for item in [[3, 70.0, 1.0], [8, 56.0, -1.0], [13, 85.0, 1.0], [18, 62.0, -1.0]]:
+		var segment: Dictionary = data.get_segment(item[0])
+		var start: Vector3 = segment.start
+		var finish: Vector3 = segment.end
+		var center: Vector3 = start.lerp(finish, 0.5)
+		var side: Vector3 = _side(finish - start)
+		var height: float = item[1]
+		var sign_side: float = item[2]
+		var base: Vector3 = center + side * 36.0 * sign_side + Vector3.DOWN * 16.0
+		var top: Vector3 = base + Vector3.UP * height
+		var cross: Vector3 = side * 9.0
+		# Layered pylons, cantilever and a recessed light seam instead of a
+		# repeating single neon column. No lights or collision bodies are added.
+		_beam(silhouettes, base - cross, top - cross * 0.5, 4.0)
+		_beam(silhouettes, base + cross, top + cross * 0.5, 4.0)
+		_beam(silhouettes, top - cross * 0.6, top + cross * 0.6, 3.0)
+		_beam(
+			silhouettes,
+			base + Vector3.UP * height * 0.42 - cross,
+			base + Vector3.UP * height * 0.72 + cross * 0.5,
+			2.0
+		)
+		_beam(silhouettes, top, top - side * sign_side * 18.0, 2.5)
+		_beam(accents, base + Vector3.UP * 10.0 - cross, top - cross * 0.5, 0.16)
+		_beam(accents, top - side * sign_side * 18.0, top - side * sign_side * 9.0, 0.14)
+	_add_batch("OuterMegastructures", silhouettes, STRUCTURE)
+	_add_batch("OuterArchitecturalAccents", accents, CYAN)
+
+
 func _monolith(base: Vector3, height: float, color: Color) -> void:
 	var top := base + Vector3.UP * height
 	_beam(structure_beams, base, top, 3.0)
@@ -157,7 +197,7 @@ func _add_batch(batch_name: String, beams: Array, color: Color) -> void:
 	material.albedo_color = color
 	material.shading_mode = (
 		BaseMaterial3D.SHADING_MODE_PER_PIXEL
-		if batch_name == "Architecture"
+		if batch_name == "Architecture" or batch_name == "OuterMegastructures"
 		else BaseMaterial3D.SHADING_MODE_UNSHADED
 	)
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
