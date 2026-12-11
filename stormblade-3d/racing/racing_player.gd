@@ -10,9 +10,12 @@ const VisualFactory = preload("res://scripts/prototype.gd")
 @export_range(1.0, 150.0, 0.5) var brake_deceleration := 35.0
 @export_range(1.0, 100.0, 0.5) var gravity := 30.0
 @export_group("Handling")
-@export_range(0.1, 6.0, 0.1) var steering_rate := 2.4
-@export_range(0.1, 30.0, 0.1) var momentum_response := 6.0
-@export_range(0.0, 1.0, 0.05) var high_speed_steering := 0.65
+@export_range(0.1, 6.0, 0.1) var steering_rate := 4.2
+@export_range(0.1, 30.0, 0.1) var momentum_response := 11.0
+@export_range(0.0, 1.0, 0.05) var high_speed_steering := 0.9
+@export_range(0.1, 6.0, 0.1) var air_steering_rate := 2.2
+@export_range(0.1, 20.0, 0.1) var air_momentum_response := 2.0
+@export_range(1.0, 30.0, 0.5) var reverse_max_speed := 10.0
 @export_group("Lightning Boost")
 @export_range(1.0, 3.0, 0.05) var boost_speed_multiplier := 1.45
 @export_range(1.0, 4.0, 0.1) var boost_acceleration_multiplier := 2.0
@@ -133,7 +136,7 @@ func _nearest_on_segment(point: Vector3, a: Vector3, b: Vector3) -> Dictionary:
 	if length < 0.01:
 		return {}
 	var relative := Vector2(point.x - a.x, point.z - a.z)
-	var margin := minf(3.0 / length, 0.3)
+	var margin := minf(8.0 / length, 0.3)
 	var t := clampf(relative.dot(delta) / delta.length_squared(), margin, 1.0 - margin)
 	var center := a.lerp(b, t)
 	return {"position": center, "direction": (b - a).normalized()}
@@ -154,32 +157,36 @@ func _update_safe_position() -> void:
 		return
 	var body: Node = floor_hit.collider
 	var candidate := {}
-	if body.has_meta("safe_segment_start") and body.has_meta("safe_segment_end"):
-		candidate = _nearest_on_segment(
-			floor_hit.position,
-			body.get_meta("safe_segment_start"),
-			body.get_meta("safe_segment_end")
-		)
-	else:
-		var builder: Node = body.get_parent()
-		if builder == null or not builder.has_method("get_track_data"):
-			return
-		var data = builder.call("get_track_data")
-		var excluded: PackedInt32Array = builder.get("excluded_segments")
-		var best := INF
-		for i in range(data.get_point_count()):
-			if excluded.has(i):
-				continue
-			var segment: Dictionary = data.get_segment(i)
-			var proposal := _nearest_on_segment(floor_hit.position, segment.start, segment.end)
-			if proposal.is_empty():
-				continue
-			var p: Vector3 = proposal.position
-			var distance := p.distance_squared_to(floor_hit.position)
-			if distance < best:
-				best = distance
-				candidate = proposal
-	if candidate.is_empty():
+	# Jump decks are deliberately excluded: a safe landing platform can still
+	# strand the racer at an open gap. Keep the last reachable main-route point.
+	if body.has_meta("safe_segment_start"):
+		return
+	var builder: Node = body.get_parent()
+	if builder == null or not builder.has_method("get_track_data"):
+		return
+	var data = builder.call("get_track_data")
+	var excluded: PackedInt32Array = builder.get("excluded_segments")
+	var best: float = INF
+	for i in range(data.get_point_count()):
+		if excluded.has(i):
+			continue
+		var segment: Dictionary = data.get_segment(i)
+		var start: Vector3 = segment.start
+		var finish: Vector3 = segment.end
+		var horizontal_length: float = Vector2(finish.x - start.x, finish.z - start.z).length()
+		# Require a long, nearly level route section with room to recover.
+		if horizontal_length < 24.0 or absf(finish.y - start.y) / horizontal_length > 0.06:
+			continue
+		var proposal: Dictionary = _nearest_on_segment(floor_hit.position, start, finish)
+		if proposal.is_empty():
+			continue
+		var p: Vector3 = proposal.position
+		var distance: float = p.distance_squared_to(floor_hit.position)
+		if distance < best:
+			best = distance
+			candidate = proposal
+
+	if candidate.is_empty() or best > 225.0:
 		return
 	var center: Vector3 = candidate.position
 	var verify := PhysicsRayQueryParameters3D.create(
@@ -206,7 +213,7 @@ func _update_safe_position() -> void:
 	has_safe_position = true
 
 
-func _respawn_after_fall() -> void:
+func recover_to_safe() -> void:
 	# Keep boost recharge and any future race progress; only motion is cleared.
 	global_position = last_safe_position if has_safe_position else spawn_position
 	heading = last_safe_heading if has_safe_position else spawn_heading
@@ -250,42 +257,54 @@ func _physics_process(delta: float) -> void:
 	boost_remaining = maxf(0.0, boost_remaining - delta)
 	cooldown_remaining = maxf(0.0, cooldown_remaining - delta)
 	var control := touch_direction if touch_active else _keyboard_input()
-	var throttle := maxf(0.0, -control.y)
-	var brake := maxf(0.0, control.y)
-	var boosting := boost_remaining > 0.0
-	var speed_limit := max_speed * (boost_speed_multiplier if boosting else 1.0)
-	var accel := acceleration * (boost_acceleration_multiplier if boosting else 1.0)
+	var throttle: float = maxf(0.0, -control.y)
+	var brake: float = maxf(0.0, control.y)
+	var boosting: bool = boost_remaining > 0.0
+	var grounded: bool = is_on_floor()
+	var speed_limit: float = max_speed * (boost_speed_multiplier if boosting else 1.0)
+	var accel: float = acceleration * (boost_acceleration_multiplier if boosting else 1.0)
 	if brake > 0.0:
-		speed = move_toward(speed, 0.0, brake_deceleration * brake * delta)
+		if speed > 0.0:
+			speed = move_toward(speed, 0.0, brake_deceleration * brake * delta)
+		else:
+			speed = move_toward(speed, -reverse_max_speed * brake, acceleration * brake * delta)
 	elif throttle > 0.0:
 		speed = move_toward(speed, speed_limit * throttle, accel * delta)
-	else:
+	elif grounded:
 		speed = move_toward(speed, 0.0, coast_deceleration * delta)
-	var ratio := clampf(speed / max_speed, 0.0, 1.0)
-	var turn_scale := lerpf(1.0, high_speed_steering, ratio)
-	heading -= control.x * steering_rate * turn_scale * delta * clampf(speed / 3.0, 0.0, 1.0)
+	var ratio: float = clampf(absf(speed) / max_speed, 0.0, 1.0)
+	var turn_scale: float = lerpf(1.0, high_speed_steering, ratio)
+	var turn_rate: float = steering_rate if grounded else air_steering_rate
+	var travel_sign: float = -1.0 if speed < 0.0 else 1.0
+	heading -= (
+		control.x
+		* turn_rate
+		* turn_scale
+		* delta
+		* clampf(absf(speed) / 3.0, 0.0, 1.0)
+		* travel_sign
+	)
 	var forward := Vector3(-sin(heading), 0.0, -cos(heading))
 	var desired := forward * speed
 	var horizontal := Vector2(velocity.x, velocity.z)
-	horizontal = horizontal.lerp(
-		Vector2(desired.x, desired.z), 1.0 - exp(-momentum_response * delta)
-	)
+	var response: float = momentum_response if grounded else air_momentum_response
+	horizontal = horizontal.lerp(Vector2(desired.x, desired.z), 1.0 - exp(-response * delta))
 	velocity.x = horizontal.x
 	velocity.z = horizontal.y
 	velocity.y -= gravity * delta
 	move_and_slide()
 	visual.rotation.y = lerp_angle(visual.rotation.y, heading, 1.0 - exp(-12.0 * delta))
 	animation_time += delta * (3.5 + speed * 0.4)
-	var motion := clampf(speed / 8.0, 0.0, 1.0)
+	var motion := clampf(absf(speed) / 8.0, 0.0, 1.0)
 	leg_left.rotation.x = sin(animation_time) * 0.28 * motion
 	leg_right.rotation.x = -sin(animation_time) * 0.28 * motion
 	cape_left.rotation.y = sin(animation_time * 0.55) * 0.035 * motion
 	cape_right.rotation.y = -sin(animation_time * 0.55) * 0.035 * motion
-	trail.emitting = speed > 4.0 or boosting
+	trail.emitting = absf(speed) > 4.0 or boosting
 	trail.scale_amount_max = lerpf(0.08, 0.20, ratio) if not boosting else 0.32
 	safe_check_timer -= delta
 	if is_on_floor() and safe_check_timer <= 0.0:
 		_update_safe_position()
 		safe_check_timer = 0.2
 	if global_position.y < -15.0:
-		_respawn_after_fall()
+		recover_to_safe()

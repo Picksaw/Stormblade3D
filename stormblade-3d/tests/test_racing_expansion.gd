@@ -39,7 +39,7 @@ func _run() -> void:
 	_check(racer.cooldown_remaining > 3.0, "Fall should preserve boost cooldown")
 	# Test a separate elevated expansion section, not the original spawn.
 	var data = extension.get_track_data()
-	var section: Dictionary = data.get_segment(3)
+	var section: Dictionary = data.get_segment(2)
 	var sample: Dictionary = data.sample(section.start_distance + section.length * 0.5)
 	racer.set_spawn(sample.position, sample.tangent)
 	racer.has_safe_position = false
@@ -66,30 +66,18 @@ func _run() -> void:
 	racer.global_position.y = -16.0
 	await _settle(3)
 	_check(racer.global_position.distance_to(outer_safe) < 2.0, "Outer-loop respawn is not local")
-	# Jump onto the authored Storm Cut landing after approaching its lip.
-	var heading := Vector3(1, 0, -1).normalized()
-	racer.set_spawn(Vector3(179, 12.8, -284), heading)
-	racer.has_safe_position = false
-	await _settle(100)
+	# Jump decks must not replace a previously verified route recovery point.
+	var jump = scene.get_node("StormGridExpansion/StormCut/JumpDeck")
+	_check(jump.has_meta("safe_segment_start"), "Jump deck metadata missing")
+	var previous: Vector3 = racer.last_safe_position
+	racer.global_position = Vector3(189, 12.2, -285)
+	await _settle(90)
 	_check(racer.is_on_floor(), "Racer did not settle on jump approach")
-	racer.speed = 33.0
-	racer.velocity = heading * 33.0
-	Input.action_press("storm_move_up")
-	var airborne := false
-	for i in range(90):
-		await physics_frame
-		if not racer.is_on_floor() and racer.global_position.y > 15.5:
-			airborne = true
-	Input.action_release("storm_move_up")
-	_check(airborne, "Jump did not become airborne")
 	_check(
-		racer.is_on_floor() and racer.global_position.y > 16.0, "Jump did not land on elevated deck"
+		racer.last_safe_position.distance_to(previous) < 0.01, "Jump deck replaced safe route point"
 	)
-	_check(racer.has_safe_position, "No validated safe position after jump landing")
-	var landing_safe: Vector3 = racer.last_safe_position
-	racer.global_position.y = -16.0
-	await _settle(3)
-	_check(racer.global_position.distance_to(landing_safe) < 2.0, "Jump-deck respawn is not local")
+	racer.recover_to_safe()
+	_check(racer.global_position.distance_to(previous) < 0.1, "Recovery did not return to route")
 	scene.queue_free()
 	if failed:
 		quit(1)
@@ -101,9 +89,3 @@ func _run() -> void:
 func _settle(frames: int) -> void:
 	for i in range(frames):
 		await physics_frame
-
-
-func _check(condition: bool, message: String) -> void:
-	if not condition:
-		failed = true
-		push_error(message)

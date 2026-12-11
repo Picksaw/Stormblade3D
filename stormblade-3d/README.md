@@ -121,3 +121,29 @@ During a fall, the racer returns to its most recent verified, track-aligned safe
 The added equal-width route centerlines total approximately 9.0 times the original centerline length (a rough surface-area proxy that excludes overlaps, miter corners and jump decks), not a measured playable-area guarantee. The expansion is handcrafted and modular, not a seeded generator.
 
 For review, run the Racing scene with **F6** and follow both branches; test both jumps at different speeds, falls from original/elevated/outer sections and jump decks, and landing after recovery. Enable **Debug → Visible Collision Shapes**. From the repository root, run `godot --headless --path stormblade-3d --script res://tests/test_racing_expansion.gd` and the existing ground, track and movement checks. The expansion, jumps and respawns have **not** been exercised in Godot or on Android in the development sandbox; geometry, launch timing, safe-point clearance, performance and handling must be validated before calling this milestone stable.
+
+### Racing correction work in progress
+
+The Racing HUD now includes a vector map sourced from the track and shortcut
+coordinates. Press **M** or use the MAP button to switch world/local views.
+Down brakes then reverses; R or RESET returns to the last verified level route
+point without resetting boost cooldown. Jump decks are intentionally excluded
+from recovery. Ground and air steering are independently tunable in the racer.
+
+These changes are **not yet gameplay-validated**. Recovery uses the last
+verified route point, not a nearest-reachable search, and repeated recovery
+loops are not yet detected. Shortcut landing distances, ramp intersections,
+turning and touch layout still need Godot and physical-device testing.
+
+With Godot 4.4.1 installed, run the existing tests and the new diagnostic:
+
+```sh
+godot --headless --path . --script res://tests/test_racing_ground.gd
+godot --headless --path . --script res://tests/test_racing_expansion.gd
+godot --headless --path . --script res://tests/test_track_validation.gd
+```
+
+The geometry diagnostic reports suspicious overlaps as warnings rather than
+assuming bridges or shared junctions are errors. It is a conservative centerline
+check, not a collision, reachability or clearance proof. Inspect its output and
+exercise both shortcuts at different speeds before shipping.

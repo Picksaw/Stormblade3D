@@ -37,7 +37,7 @@ func _desired_position() -> Vector3:
 	var target: Vector3 = racer.global_position
 	if overhead:
 		return target + Vector3(0, 24, 0.01)
-	var ratio := clampf(racer.speed / racer.max_speed, 0.0, 1.0)
+	var ratio := clampf(absf(racer.speed) / racer.max_speed, 0.0, 1.0)
 	var backward := Vector3(sin(camera_heading), 0, cos(camera_heading))
 	return target + backward * (follow_distance + speed_lag * ratio) + Vector3.UP * follow_height
 
@@ -63,7 +63,7 @@ func _physics_process(delta: float) -> void:
 		desired = hit.position + hit.normal * 0.25
 	global_position = global_position.lerp(desired, 1.0 - exp(-follow_response * delta))
 	_aim()
-	var ratio := clampf(racer.speed / racer.max_speed, 0.0, 1.0)
+	var ratio := clampf(absf(racer.speed) / racer.max_speed, 0.0, 1.0)
 	var target_fov := base_fov + speed_fov_gain * ratio
 	if racer.boost_remaining > 0.0:
 		target_fov += boost_fov_gain

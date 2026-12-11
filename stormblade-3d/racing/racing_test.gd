@@ -21,6 +21,7 @@ func _ready() -> void:
 		racer.set_spawn(spawn.position, spawn.tangent)
 	camera.configure(racer)
 	hud.racer = racer
+	hud.configure_minimap($StormGridTrack, $StormGridExpansion)
 	hud.steering_changed.connect(racer.set_touch_input)
 	hud.boost_requested.connect(racer.activate_boost)
 	hud.pause_requested.connect(_toggle_pause)
@@ -44,5 +45,5 @@ func _toggle_pause() -> void:
 
 
 func _reset() -> void:
-	racer.reset_racer()
+	racer.recover_to_safe()
 	camera.configure(racer)

@@ -38,32 +38,47 @@ const OUTER_ROUTE := [
 	Vector3(440, 10, -90),
 ]
 
+# Single source for geometry, minimap and validation. Decks are open at the gap.
+const JUMPS := [
+	{
+		"name": "Storm Cut",
+		"start": Vector3(181.8, 12, -280),
+		"approach": Vector3(189, 12, -285),
+		"lip": Vector3(198, 14, -294),
+		"landing": Vector3(214, 18, -310),
+		"finish": Vector3(254, 18, -350),
+		"width": 7.0,
+		"minimum_speed": 36.0,
+		"impulse": 16.0,
+	},
+	{
+		"name": "Crown Cut",
+		"start": Vector3(370, 18, -343.1),
+		"approach": Vector3(382, 18, -338),
+		"lip": Vector3(392, 20, -330),
+		"landing": Vector3(405, 18, -320),
+		"finish": Vector3(440, 18, -310),
+		"width": 8.0,
+		"minimum_speed": 18.0,
+		"impulse": 13.0,
+	},
+]
+
 
 func _ready() -> void:
 	_build_extension()
-	# Two-stage decks provide a clear physical approach and an actual open gap.
-	_build_jump(
-		"Storm Cut",
-		Vector3(175, 12, -280),
-		Vector3(180, 13, -285),
-		Vector3(185, 15, -290),
-		Vector3(199, 17, -304),
-		Vector3(245, 18, -350),
-		7.0,
-		32.0,
-		13.2
-	)
-	_build_jump(
-		"Crown Cut",
-		Vector3(370, 18, -350),
-		Vector3(383, 19, -348),
-		Vector3(390, 20, -343),
-		Vector3(402, 18, -334),
-		Vector3(425, 18, -325),
-		8.0,
-		18.0,
-		12.0
-	)
+	for jump in JUMPS:
+		_build_jump(
+			jump.name,
+			jump.start,
+			jump.approach,
+			jump.lip,
+			jump.landing,
+			jump.finish,
+			jump.width,
+			jump.minimum_speed,
+			jump.impulse
+		)
 
 
 func _build_extension() -> void:

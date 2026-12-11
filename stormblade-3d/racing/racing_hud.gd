@@ -6,7 +6,10 @@ signal pause_requested
 signal camera_requested
 signal reset_requested
 
+const Minimap = preload("res://racing/racing_minimap.gd")
+
 var racer
+var minimap
 var active_touch := -1
 var stick_origin := Vector2.ZERO
 var stick_position := Vector2.ZERO
@@ -21,7 +24,18 @@ func _ready() -> void:
 	set_process_input(true)
 
 
+func configure_minimap(main_track, expansion) -> void:
+	minimap = Minimap.new()
+	minimap.size = Vector2(210, 150)
+	add_child(minimap)
+	minimap.configure(main_track, expansion, racer)
+
+
 func _process(_delta: float) -> void:
+	if minimap != null:
+		var safe: Rect2 = _safe_rect()
+		minimap.size = Vector2(minf(210.0, safe.size.x * 0.35), minf(150.0, safe.size.y * 0.28))
+		minimap.position = Vector2(safe.end.x - minimap.size.x - 16.0, safe.position.y + 68.0)
 	queue_redraw()
 
 
@@ -100,9 +114,14 @@ func _button(rect: Rect2, title: String, font: Font) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
+		if minimap != null:
+			minimap.toggle_zoom()
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if pause_rect.has_point(event.position):
+			if minimap != null and minimap.get_rect().has_point(event.position):
+				minimap.toggle_zoom()
+			elif pause_rect.has_point(event.position):
 				_release_stick()
 				pause_requested.emit()
 			elif camera_rect.has_point(event.position):
