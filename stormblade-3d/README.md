@@ -14,17 +14,17 @@ The project uses Godot's Compatibility renderer, GDScript and built-in geometry/
 
 ### Controls
 
-- **Desktop:** arrow keys move; **C** switches between overhead and perspective; **P** or **Escape** pauses/resumes.
+- **Desktop:** WASD or arrow keys move; **C** switches between overhead and perspective; **Escape** (or P) pauses/resumes. Space is reserved in the Input Map as `storm_boost` for a future boost mechanic; it does nothing in the current prototype.
 - **Touch:** drag in the lower-left area to move, release to stop. Use the top-right camera and pause buttons. Touch behavior needs physical-device validation.
 - The prototype is configured for landscape. Camera views use the same scene and character; their appearance at gameplay scale still requires comparison.
 
 ## Movement testing and tuning
 
-1. In Godot 4.4.1, import the project and press **F5**. Use the arrow keys to move freely; there is no automatic forward motion.
-2. Hold each direction, release it, and quickly reverse direction. Check initial response, stopping distance, turns and whether the hood faces the desired direction without snapping.
+1. In Godot 4.4.1, import the project and press **F5**. Click the running game window to focus it, then use WASD or the arrow keys to move freely; there is no automatic forward motion. Both schemes use the same movement controller as touch.
+2. Try each direction with both WASD and arrow keys, release it, and quickly reverse direction. Check initial response, stopping distance, turns and whether the hood faces the desired direction without snapping.
 3. Hold an arrow for a fixed time, then hold two perpendicular arrows for the same time. Compare travel across the grid: full-speed diagonal movement should cover the same distance as straight movement. Keep away from the boundary during the comparison.
 4. Move into each edge and corner. The player should stay within the arena and continue sliding along an edge when a diagonal direction is held. Look for jitter, sticking or walking animation while completely blocked.
-5. Press **C** and repeat in both camera views. Press **P** to pause and release all keys before resuming; confirm that movement stops. Change window focus while moving and check that it does not drift afterward.
+5. Press **C** and repeat in both camera views. Press **Escape** to pause and release all keys before resuming; confirm that movement stops. Change window focus while moving and check that it does not drift afterward.
 6. On Android, drag the lower-left virtual stick gently and fully in different directions; verify analog response, release to stop, simultaneous camera/pause taps and focus loss. Physical touch behavior is not yet verified.
 
 For tuning, open `scenes/prototype.tscn`, select **Movement** in the Scene dock, and edit its exported properties in the Inspector. Defaults: `Max Speed` **4.0** units/second; `Acceleration` **30.0** and `Deceleration` **38.0** units/second²; `Facing Response` **14.0** (larger turns faster); `Touch Deadzone` **0.08**; `Arena Half Extents` **(11, 13)** units on X/Z. Change one value at a time and rerun. The rectangular bounds limit the player's origin, not a physics collider; they are provisional for Storm Grid and should be reconfigured for a different arena. Partial stick displacement moves more slowly; full diagonals are capped to full straight-line speed.
@@ -35,7 +35,7 @@ Optional automated checks, from a terminal with Godot on PATH (use the executabl
 godot --headless --path stormblade-3d --script res://tests/test_movement.gd
 ```
 
-They check diagonal speed, stopping, boundary sliding, dead zone and pause reset. These checks have been authored but **not run in Godot** in this environment. They do not replace an editor feel test or Android touchscreen testing.
+They check input actions, touch priority, diagonal speed, stopping, boundary sliding, dead zone and pause reset. These checks have been authored but **not run in Godot** in this environment. They do not replace an editor feel test or Android touchscreen testing.
 
 ## Future map direction
 
@@ -65,3 +65,11 @@ To review in Godot 4.4.1:
 3. Optional sampling checks (not a substitute for editor testing): `godot --headless --path stormblade-3d --script res://tests/test_track.gd`.
 
 Neither the course scene nor these automated checks have been run in Godot in the development sandbox. Surface/collision alignment, ramp handling, corner readability, actual appearance and Android performance remain unverified. There are no functional obstacles or boost pads yet. Racing movement, effects, AI, race management and HUD are **not implemented**. The movement and visual milestones above remain incomplete.
+
+### Environmental refinement review
+
+The separate `StormGridEnvironment` node adds cyan edge accents, directional chevrons, violet slope ticks, four labeled visual-only gates, architectural monoliths and a suspended geometric landmark. The track's existing route, dimensions, surface and collision generation have not been changed. The environment node also adds unshadowed local lights and a small CPU particle field; its geometry is batched by material and does not depend on bloom.
+
+Open `racing/track_preview.tscn` and press **F6**, then press **C** to compare the overhead and angled views. Inspect the gate clearance and visibility of edge markings, slope ticks, signs and landmarks from both perspectives; move around in the editor viewport for a closer look. Select `StormGridEnvironment` in the scene tree to toggle **Show Particles** and **Show Labels** in the Inspector before running. The gates have no checkpoint logic or collision. There is no racer, boost or race progression in this scene.
+
+This refinement has not been run in Godot or tested on Android in the development environment. Please check appearance, occlusion, performance and any editor errors before treating it as visually validated.

@@ -11,6 +11,9 @@ func _ready() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color("05060f")
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("739ac2")
+	environment.ambient_light_energy = 0.30
 	world.environment = environment
 	add_child(world)
 	camera = Camera3D.new()

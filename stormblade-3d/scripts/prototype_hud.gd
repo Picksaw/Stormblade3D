@@ -53,7 +53,7 @@ func _draw() -> void:
 	draw_string(
 		font,
 		top + Vector2(0, 62),
-		"MOVE: TOUCH OR ARROWS  ·  C: CAMERA  ·  P: PAUSE",
+		"MOVE: WASD / ARROWS / TOUCH  ·  C: CAMERA  ·  ESC: PAUSE",
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		11,

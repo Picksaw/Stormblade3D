@@ -60,9 +60,26 @@ func _notification(what: int) -> void:
 func _physics_process(delta: float) -> void:
 	if paused or hero == null:
 		return
-	var keyboard := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-	var input_dir := touch_direction if touch_direction.length_squared() > 0.0 else keyboard
-	step_movement(input_dir, delta)
+	step_movement(get_movement_input(), delta)
+
+
+func get_movement_input() -> Vector2:
+	# Touch has priority while deflected. Both paths feed the same movement step.
+	if touch_direction.length_squared() > 0.0:
+		return touch_direction
+	# Keep Godot's built-in arrow/gamepad actions alongside physical WASD actions.
+	# Max rather than addition avoids doubling an axis when both keys are held.
+	var left := maxf(
+		Input.get_action_strength("ui_left"), Input.get_action_strength("storm_move_left")
+	)
+	var right := maxf(
+		Input.get_action_strength("ui_right"), Input.get_action_strength("storm_move_right")
+	)
+	var up := maxf(Input.get_action_strength("ui_up"), Input.get_action_strength("storm_move_up"))
+	var down := maxf(
+		Input.get_action_strength("ui_down"), Input.get_action_strength("storm_move_down")
+	)
+	return Vector2(right - left, down - up).limit_length(1.0)
 
 
 func step_movement(input_dir: Vector2, delta: float) -> void:

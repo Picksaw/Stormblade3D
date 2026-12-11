@@ -10,6 +10,7 @@ func _initialize() -> void:
 	_test_deceleration()
 	_test_boundaries_and_sliding()
 	_test_deadzone_and_pause()
+	_test_input_mappings_and_priority()
 	if failed:
 		push_error("Movement checks failed")
 		quit(1)
@@ -86,4 +87,38 @@ func _test_deadzone_and_pause() -> void:
 	controller.set_paused(true)
 	_check(controller.velocity.is_zero_approx(), "Pause should clear velocity")
 	_check(controller.touch_direction.is_zero_approx(), "Pause should clear touch input")
+	controller.free()
+
+
+func _test_input_mappings_and_priority() -> void:
+	var controller = _make_controller()
+	for entry in [
+		["storm_move_left", KEY_A],
+		["storm_move_right", KEY_D],
+		["storm_move_up", KEY_W],
+		["storm_move_down", KEY_S],
+		["storm_boost", KEY_SPACE],
+	]:
+		var found := false
+		for event in InputMap.action_get_events(entry[0]):
+			if event is InputEventKey and event.physical_keycode == entry[1]:
+				found = true
+		_check(found, "Missing physical key mapping for " + entry[0])
+	Input.action_press("storm_move_up")
+	_check(controller.get_movement_input().is_equal_approx(Vector2.UP), "W action should move up")
+	Input.action_press("ui_right")
+	_check(
+		controller.get_movement_input().is_equal_approx(Vector2(1, -1).normalized()),
+		"WASD and arrow inputs should combine without exceeding diagonal speed"
+	)
+	controller.set_touch_direction(Vector2.LEFT)
+	_check(
+		controller.get_movement_input().is_equal_approx(Vector2.LEFT), "Touch should take priority"
+	)
+	controller.set_touch_direction(Vector2.ZERO)
+	Input.action_release("storm_move_up")
+	_check(
+		controller.get_movement_input().is_equal_approx(Vector2.RIGHT), "Arrow input should resume"
+	)
+	Input.action_release("ui_right")
 	controller.free()
